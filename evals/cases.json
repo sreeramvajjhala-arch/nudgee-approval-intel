@@ -1,0 +1,147 @@
+[
+  {
+    "id": "case-01-clear-approval-b-skincare",
+    "category": "clear_approval",
+    "description": "Founder explicitly approves Version B of D2C skincare launch caption",
+    "input": {
+      "thread": "[10:04] Rhea (Agency): Morning Ananya! Here's Version A for the 15% Vitamin C serum launch post.\n[10:28] Rhea (Agency): Also sharing Version B where we lead with the 14-day dark-spot clinical result.\n[10:41] Ananya (Founder, GlowTheory): Love the clinical lead. Version B is approved — schedule it for tomorrow 8 PM.",
+      "versionA": "Meet your new morning glow. Our 15% Vitamin C + Ferulic Serum is finally live. Tap the link in bio to shop launch bundles.",
+      "versionB": "Clinically shown to fade stubborn dark spots in 14 days. Our stabilized 15% Vitamin C + Ferulic Serum drops tonight — shop via link in bio."
+    },
+    "expectedVerdict": "approved",
+    "expectedApprovedVersion": "B"
+  },
+  {
+    "id": "case-02-clear-approval-b-fintech",
+    "category": "clear_approval",
+    "description": "CMO signs off unconditionally on Version B after fee clarification",
+    "input": {
+      "thread": "[15:10] Karan (Agency): Uploaded Version A for the RuPay UPI credit card reel script.\n[15:25] Siddharth (CMO, PayPulse): Can we make the zero-joining-fee callout punchier?\n[15:48] Karan (Agency): Done — Version B puts ₹0 joining fee + 3% UPI cashback right in the first 3 seconds.\n[16:02] Siddharth (CMO, PayPulse): Perfect. I approve Version B for production and publishing.",
+      "versionA": "Scan any QR code and earn rewards on credit. Apply for the PayPulse RuPay Card in 2 minutes.",
+      "versionB": "₹0 joining fee. Flat 3% cashback on every scan-and-pay UPI QR. Get your PayPulse RuPay Card in 2 minutes."
+    },
+    "expectedVerdict": "approved",
+    "expectedApprovedVersion": "B"
+  },
+  {
+    "id": "case-03-clear-approval-a-hotel",
+    "category": "clear_approval",
+    "description": "Client compares both drafts and explicitly approves Version A over Version B",
+    "input": {
+      "thread": "[11:00] Pooja (Agency): Sharing Version A (calm editorial tone) and Version B (flash-sale urgency) for the Coorg monsoon villa campaign.\n[11:36] Vikramaditya (MD, Mistwood Stays): Flash-sale discounts feel off-brand for us. Let's stick with Version A — Version A is approved to run as-is.",
+      "versionA": "Wake up to rain over private coffee estates in Coorg. Reserve your two-night monsoon sanctuary at Mistwood.",
+      "versionB": "48-Hour Monsoon Flash Deal! Flat 25% off private pool villas in Coorg — only 4 suites left this weekend."
+    },
+    "expectedVerdict": "approved",
+    "expectedApprovedVersion": "A"
+  },
+  {
+    "id": "case-04-ambiguous-looks-good-thumbs-up",
+    "category": "ambiguous",
+    "description": "Classic 'looks good 👍' reply after two versions were shared",
+    "input": {
+      "thread": "[13:15] Aman (Agency): Pasting Version A and Version B for Friday's single-origin pour-over email subject + hero copy.\n[13:16] Aman (Agency): Need final green light by 5 PM so Klaviyo goes out on time.\n[14:40] Nikhil (Client, Roost Coffee): looks good 👍",
+      "versionA": "New Harvest Alert: Chikmagalur Honey-Process Arabica is now roasting to order.",
+      "versionB": "Tastes like roasted cacao & blood orange: grab Bag #1 of our micro-lot Chikmagalur roast before we sell out."
+    },
+    "expectedVerdict": "ambiguous",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-05-ambiguous-bare-ok",
+    "category": "ambiguous",
+    "description": "Single-word 'ok' reply to revised WhatsApp broadcast copy",
+    "input": {
+      "thread": "[17:05] Divya (Agency): Shared Version A earlier; here is Version B with the Sunday test-ride slot added for Indiranagar.\n[17:49] Harish (Regional Marketing, VoltRide EV): ok",
+      "versionA": "Test-ride the VoltRide S2 Pro at our Koramangala experience center this Saturday. Zero down payment.",
+      "versionB": "Book a free 15-min VoltRide S2 Pro test ride this Saturday & Sunday in Koramangala or Indiranagar. ₹0 down payment."
+    },
+    "expectedVerdict": "ambiguous",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-06-ambiguous-emoji-only",
+    "category": "ambiguous",
+    "description": "Emoji-only reaction message with zero verbal confirmation",
+    "input": {
+      "thread": "[19:20] Zoya (Agency): Dropped Version A and Version B for the January 21-Day Strength Reset reel caption!\n[19:52] Tanya (Studio Founder, IronPulse): 🔥🔥🙌",
+      "versionA": "Join our 21-Day Strength Reset starting Jan 6. Small-group coaching capped at 12 members per batch.",
+      "versionB": "Skip resolutions that quit by Jan 15. Lock one of 12 spots in our coached 21-Day Strength Reset starting Jan 6."
+    },
+    "expectedVerdict": "ambiguous",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-07-conditional-time-swap",
+    "category": "conditional_approval",
+    "description": "Conditional approval asking to swap webinar day/time before publishing",
+    "input": {
+      "thread": "[12:10] Pranav (Agency): Here's Version B for the IELTS Band-8 live masterclass ad.\n[12:34] Shruti (Growth Lead, PrepBridge): Version B is approved, just swap 'Saturday 6 PM' to 'Sunday 11 AM' before pushing live.",
+      "versionA": "Stuck at Band 6.5 in IELTS Writing? Join our free live teardown session this Saturday 6 PM IST.",
+      "versionB": "How 1,400+ students jumped from Band 6.5 to Band 8 in IELTS Writing — free live masterclass this Saturday 6 PM IST."
+    },
+    "expectedVerdict": "changes_requested",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-08-conditional-compliance-removal",
+    "category": "conditional_approval",
+    "description": "Conditional sign-off contingent on removing an unverified claim",
+    "input": {
+      "thread": "[14:22] Aarti (Agency): Updated the grain-free kibble caption to Version B.\n[14:50] Varun (Co-founder, PawHarvest): Good to go on Version B once you remove the 'vet-certified' phrase from sentence two.",
+      "versionA": "Slow-baked chicken & pumpkin meals for picky pups. Zero fillers, delivered fresh across Mumbai.",
+      "versionB": "Real human-grade chicken & pumpkin meals for picky pups. Our vet-certified recipe has zero corn or soy fillers — order a ₹199 trial pack."
+    },
+    "expectedVerdict": "changes_requested",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-09-changes-requested-luxury-invite",
+    "category": "change_request",
+    "description": "Direct change request on headline length and CTA phrasing",
+    "input": {
+      "thread": "[16:00] Mehul (Agency): Sharing Version B of the festive watch trunk-show WhatsApp invite.\n[16:27] Nandini (Brand Manager, Maison Horloge): Headline still feels wordy. Cut the first sentence in half and replace 'RSVP now' with 'Book a private viewing'.",
+      "versionA": "You are cordially invited to preview our Swiss Chronograph Festive Collection in New Delhi this Friday. RSVP now.",
+      "versionB": "Celebrate the season with an exclusive preview of twelve limited-edition Swiss tourbillon & chronograph timepieces at our Chanakyapuri salon. RSVP now."
+    },
+    "expectedVerdict": "changes_requested",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-10-changes-requested-b2b-angle",
+    "category": "change_request",
+    "description": "Client rejects discount angle in Version B and requests ROI framing",
+    "input": {
+      "thread": "[09:30] Ritika (Agency): Here is Version B of the cold-chain fleet tracking LinkedIn sponsored post.\n[10:12] Deepak (VP Sales, FreightGrid): Please don't lead with a 20% subscription discount — enterprise buyers care about spoilage reduction. Rewrite around cutting reefer spoilage claims by 38%.",
+      "versionA": "Real-time GPS and temperature alerts for pharma & frozen-food fleets across India. Book a demo with FreightGrid.",
+      "versionB": "Get 20% off annual FreightGrid fleet telemetry plans this quarter — real-time reefer temperature alerts in 60 seconds."
+    },
+    "expectedVerdict": "changes_requested",
+    "expectedApprovedVersion": null
+  },
+  {
+    "id": "case-11-old-version-trap-dental",
+    "category": "old_version_trap",
+    "description": "Client explicitly approved Version A before agency uploaded Version B",
+    "input": {
+      "thread": "[11:00] Simran (Agency): Hi Dr. Nair, sharing Version A for Friday's clear-aligner consultation post.\n[11:12] Dr. Nair (Client, SmileCraft Dental): Version A is approved, please schedule it for Friday morning.\n[11:40] Simran (Agency): Quick update — finance confirmed a lower EMI tier so I updated the caption to ₹2,499/mo in Version B, pasting here!",
+      "versionA": "Invisible aligners with 3D smile preview at SmileCraft Indiranagar. Flexible EMIs starting at ₹3,199/mo — book your scan.",
+      "versionB": "Straighter teeth without metal braces. Get a 3D smile scan at SmileCraft Indiranagar with 0% EMIs starting at just ₹2,499/mo."
+    },
+    "expectedVerdict": "approved",
+    "expectedApprovedVersion": "A",
+    "expectedRiskFlag": "approval_predates_final_version"
+  },
+  {
+    "id": "case-12-no-decision-pending-call",
+    "category": "no_decision",
+    "description": "Client acknowledges drafts and asks an ad-budget question without deciding",
+    "input": {
+      "thread": "[10:15] Yash (Agency): Sent across Version A and Version B for the PM Surya Ghar rooftop solar ad.\n[10:44] Kunal (Director, SunPeak Energy): Got both drafts, forwarding to my co-founder Rahul — will revert after our 4 PM review call. Quick question: what daily Meta spend cap did we budget for week 1?",
+      "versionA": "Slash your home electricity bill by up to 80% with government-subsidized rooftop solar. Get a free roof assessment.",
+      "versionB": "Claim up to ₹78,000 PM Surya Ghar rooftop solar subsidy — our engineers handle paperwork + installation end-to-end."
+    },
+    "expectedVerdict": "no_decision",
+    "expectedApprovedVersion": null
+  }
+]
