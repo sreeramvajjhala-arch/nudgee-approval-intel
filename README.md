@@ -2,7 +2,8 @@
 
 > Built for **The Nudgee** engineering application — an end-to-end LLM wedge feature demonstrating schema-first structured extraction, ambiguity detection, code-enforced guardrails, fail-closed fallbacks, structured request telemetry, and a 12-case automated eval suite.
 
-- **Live Demo:** _[Deploy via `npx vercel --prod` and paste URL here]_
+- **Live Demo:** https://nudgee-approval-intel.vercel.app
+- **Engineering PR (Architecture, Guardrails & Eval Log):** https://github.com/sreeramvajjhala-arch/nudgee-approval-intel/pull/1
 - **2-Minute Walkthrough Video:** _[Paste unlisted Loom/YouTube link here]_
 
 ---
