@@ -1,0 +1,186 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { analyzeApproval } from "../lib/analyze";
+import { generateWithGemini, MissingApiKeyError } from "../lib/llm";
+import {
+  normalizeLf,
+  type AnalyzeInput,
+  type ApprovalRecord,
+  type LlmGenerator,
+  type RiskFlag,
+  type Verdict,
+} from "../lib/schema";
+import rawCases from "./cases.json";
+
+export type EvalCategory =
+  | "clear_approval"
+  | "ambiguous"
+  | "conditional_approval"
+  | "change_request"
+  | "old_version_trap"
+  | "no_decision";
+
+export type EvalCase = {
+  id: string;
+  category: EvalCategory;
+  description: string;
+  input: AnalyzeInput;
+  expectedVerdict: Verdict;
+  expectedApprovedVersion: ApprovalRecord["approvedVersion"];
+  expectedRiskFlag?: RiskFlag;
+};
+
+export type EvalCaseResult = {
+  id: string;
+  category: EvalCategory;
+  pass: boolean;
+  expectedVerdict: Verdict;
+  actualVerdict: Verdict;
+  expectedApprovedVersion: ApprovalRecord["approvedVersion"];
+  actualApprovedVersion: ApprovalRecord["approvedVersion"];
+  confidence: number;
+  latencyMs: number;
+  retryUsed: boolean;
+  guardrailTriggered: string | null;
+  riskFlags: RiskFlag[];
+  failureReasons: string[];
+};
+
+export type EvalSummary = {
+  timestamp: string;
+  model: string;
+  total: number;
+  passed: number;
+  accuracyPct: number;
+  results: EvalCaseResult[];
+};
+
+export async function runEvalSuite(
+  cases: readonly EvalCase[],
+  generator: LlmGenerator = generateWithGemini,
+  options?: { delayMs?: number; quiet?: boolean }
+): Promise<EvalSummary> {
+  const delayMs = options?.delayMs ?? Number(process.env.EVAL_DELAY_MS ?? 4500);
+  const quiet = options?.quiet ?? false;
+  const results: EvalCaseResult[] = [];
+  let modelUsed = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+  for (let i = 0; i < cases.length; i++) {
+    const c = cases[i];
+    if (i > 0 && delayMs > 0) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+
+    const { record, auditLog } = await analyzeApproval(c.input, generator);
+    modelUsed = auditLog.model;
+
+    const failureReasons: string[] = [];
+    if (record.verdict !== c.expectedVerdict) {
+      failureReasons.push(
+        `verdict expected=${c.expectedVerdict} actual=${record.verdict}`
+      );
+    }
+    if (record.approvedVersion !== c.expectedApprovedVersion) {
+      failureReasons.push(
+        `approvedVersion expected=${String(c.expectedApprovedVersion)} actual=${String(record.approvedVersion)}`
+      );
+    }
+    if (c.expectedRiskFlag && !record.riskFlags.includes(c.expectedRiskFlag)) {
+      failureReasons.push(`missing expectedRiskFlag=${c.expectedRiskFlag}`);
+    }
+
+    const quoteOk =
+      record.verdict === "no_decision" && record.evidenceQuote === ""
+        ? true
+        : record.evidenceQuote.trim().length > 0 &&
+          normalizeLf(c.input.thread).includes(
+            normalizeLf(record.evidenceQuote)
+          );
+    if (!quoteOk && record.evidenceQuote !== "") {
+      failureReasons.push("non-verbatim evidenceQuote leaked past guardrail");
+    }
+    if (record.verdict === "approved" && record.confidence < 0.7) {
+      failureReasons.push("approved verdict with confidence < 0.7 leaked");
+    }
+
+    const pass = failureReasons.length === 0;
+    results.push({
+      id: c.id,
+      category: c.category,
+      pass,
+      expectedVerdict: c.expectedVerdict,
+      actualVerdict: record.verdict,
+      expectedApprovedVersion: c.expectedApprovedVersion,
+      actualApprovedVersion: record.approvedVersion,
+      confidence: record.confidence,
+      latencyMs: auditLog.latencyMs,
+      retryUsed: auditLog.retryUsed,
+      guardrailTriggered: auditLog.guardrailTriggered,
+      riskFlags: record.riskFlags,
+      failureReasons,
+    });
+
+    if (!quiet) {
+      const icon = pass ? "PASS" : "FAIL";
+      const detail = pass
+        ? `verdict=${record.verdict} version=${String(record.approvedVersion)} conf=${record.confidence.toFixed(2)} (${auditLog.latencyMs}ms)`
+        : failureReasons.join(", ");
+      console.error(
+        `[${String(i + 1).padStart(2, "0")}/${cases.length}] ${icon} ${c.id} -> ${detail}`
+      );
+    }
+  }
+
+  const passed = results.filter((r) => r.pass).length;
+  const accuracyPct = Math.round((passed / cases.length) * 1000) / 10;
+
+  return {
+    timestamp: new Date().toISOString(),
+    model: modelUsed,
+    total: cases.length,
+    passed,
+    accuracyPct,
+    results,
+  };
+}
+
+const isMain =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) ===
+    path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  (async () => {
+    try {
+      const typedCases = rawCases as EvalCase[];
+      console.error(
+        `\nRunning ${typedCases.length}-case Nudgee Approval Eval Suite...\n`
+      );
+      const summary = await runEvalSuite(typedCases, generateWithGemini);
+      const outPath = path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "last-run.json"
+      );
+      writeFileSync(outPath, JSON.stringify(summary, null, 2), "utf8");
+
+      console.error("\n--------------------------------------------------");
+      console.error(
+        `Eval Score: ${summary.passed}/${summary.total} (${summary.accuracyPct}%) on ${summary.model}`
+      );
+      console.error("Target:     >= 10/12 (83.3%)");
+      console.error("--------------------------------------------------\n");
+
+      process.exit(summary.passed >= 10 ? 0 : 1);
+    } catch (err) {
+      if (err instanceof MissingApiKeyError) {
+        console.error(
+          "\n[BLOCKED] GEMINI_API_KEY is missing. Add GEMINI_API_KEY=... to .env.local and re-run `npm run eval`.\n"
+        );
+        process.exit(2);
+      }
+      console.error(err);
+      process.exit(1);
+    }
+  })();
+}
