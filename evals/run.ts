@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyzeApproval } from "../lib/analyze";
@@ -64,7 +64,7 @@ export async function runEvalSuite(
   const delayMs = options?.delayMs ?? Number(process.env.EVAL_DELAY_MS ?? 4500);
   const quiet = options?.quiet ?? false;
   const results: EvalCaseResult[] = [];
-  let modelUsed = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  let modelUsed = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   for (let i = 0; i < cases.length; i++) {
     const c = cases[i];
@@ -153,6 +153,9 @@ const isMain =
 if (isMain) {
   (async () => {
     try {
+      if (existsSync(".env.local")) {
+        process.loadEnvFile?.(".env.local");
+      }
       const typedCases = rawCases as EvalCase[];
       console.error(
         `\nRunning ${typedCases.length}-case Nudgee Approval Eval Suite...\n`

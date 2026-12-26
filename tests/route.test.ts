@@ -165,7 +165,7 @@ test("generateWithGemini sends systemInstruction, temperature 0, JSON mimeType a
       userPrompt: "User payload",
     });
 
-    assert.match(capturedUrl, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent/);
+    assert.match(capturedUrl, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent/);
     const sentBody = JSON.parse(String(capturedInit?.body));
     assert.equal(sentBody.generationConfig.temperature, 0);
     assert.equal(sentBody.generationConfig.responseMimeType, "application/json");

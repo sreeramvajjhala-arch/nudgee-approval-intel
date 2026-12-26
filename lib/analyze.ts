@@ -134,7 +134,7 @@ export async function analyzeApproval(
     .digest("hex")
     .slice(0, 12);
 
-  let model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  let model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   let promptTokens = 0;
   let completionTokens = 0;
   let totalTokens = 0;
