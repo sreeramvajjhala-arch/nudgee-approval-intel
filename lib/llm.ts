@@ -7,6 +7,13 @@ export class MissingApiKeyError extends Error {
   }
 }
 
+export class NonRetryableLlmError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NonRetryableLlmError";
+  }
+}
+
 type GeminiResponsePayload = {
   candidates?: Array<{
     content?: {
@@ -35,32 +42,45 @@ export async function generateWithGemini({
     model
   )}:generateContent`;
 
-  const init: RequestInit = {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: "application/json",
-      },
-    }),
-  };
+  const rawTimeout = Number(process.env.GEMINI_TIMEOUT_MS);
+  const timeoutMs =
+    Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 20000;
 
-  let res = await fetch(url, init);
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: "application/json",
+    },
+  });
+
+  const doFetch = () =>
+    fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+  let res = await doFetch();
   if (res.status === 429) {
-    const backoffMs = Number(process.env.GEMINI_429_BACKOFF_MS ?? 12000);
+    const rawBackoff = Number(process.env.GEMINI_429_BACKOFF_MS ?? 12000);
+    const backoffMs = Number.isFinite(rawBackoff) && rawBackoff >= 0 ? rawBackoff : 12000;
     await new Promise((r) => setTimeout(r, backoffMs));
-    res = await fetch(url, init);
+    res = await doFetch();
   }
 
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);
-    throw new Error(`Gemini HTTP ${res.status}: ${detail}`);
+    const msg = `Gemini HTTP ${res.status}: ${detail}`;
+    if (res.status >= 400 && res.status < 500) {
+      throw new NonRetryableLlmError(msg);
+    }
+    throw new Error(msg);
   }
 
   const data = (await res.json()) as GeminiResponsePayload;

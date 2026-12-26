@@ -91,7 +91,12 @@ function enforcePostParseInvariants(record: ApprovalRecord): {
 
 type AttemptOutcome =
   | { ok: true; record: ApprovalRecord }
-  | { ok: false; reason: string; parsedRecord?: ApprovalRecord };
+  | {
+      ok: false;
+      reason: string;
+      parsedRecord?: ApprovalRecord;
+      nonRetryable?: boolean;
+    };
 
 function evaluateRawText(rawText: string, thread: string): AttemptOutcome {
   let jsonValue: unknown;
@@ -153,15 +158,18 @@ export async function analyzeApproval(
       if (err instanceof Error && err.name === "MissingApiKeyError") {
         throw err;
       }
+      const nonRetryable =
+        err instanceof Error && err.name === "NonRetryableLlmError";
       return {
         ok: false,
         reason: `LLM call error (${err instanceof Error ? err.message : "unknown"})`,
+        nonRetryable,
       };
     }
   };
 
   let attempt = await runCall();
-  if (!attempt.ok) {
+  if (!attempt.ok && !attempt.nonRetryable) {
     retryUsed = true;
     attempt = await runCall(attempt.reason);
   }
@@ -172,11 +180,17 @@ export async function analyzeApproval(
     finalRecord = checked.record;
     guardrailTriggered = checked.triggered;
   } else if (attempt.parsedRecord) {
+    const fallback = buildDeterministicFallback();
     finalRecord = {
       ...attempt.parsedRecord,
       verdict: "ambiguous",
       approvedVersion: null,
+      confidence: 0,
       evidenceQuote: "",
+      suggestedReply:
+        attempt.parsedRecord.verdict === "approved"
+          ? fallback.suggestedReply
+          : attempt.parsedRecord.suggestedReply,
       riskFlags: addRiskFlag(
         Array.from(new Set(attempt.parsedRecord.riskFlags)),
         "ambiguous_language"

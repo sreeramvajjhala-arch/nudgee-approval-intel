@@ -90,6 +90,15 @@ export async function runEvalSuite(
       failureReasons.push(`missing expectedRiskFlag=${c.expectedRiskFlag}`);
     }
 
+    if (
+      auditLog.guardrailTriggered === "schema_fallback" ||
+      auditLog.guardrailTriggered === "non_verbatim_quote_fallback"
+    ) {
+      failureReasons.push(
+        `degraded fallback triggered (${auditLog.guardrailTriggered})`
+      );
+    }
+
     const quoteOk =
       record.verdict === "no_decision" && record.evidenceQuote === ""
         ? true
@@ -97,8 +106,8 @@ export async function runEvalSuite(
           normalizeLf(c.input.thread).includes(
             normalizeLf(record.evidenceQuote)
           );
-    if (!quoteOk && record.evidenceQuote !== "") {
-      failureReasons.push("non-verbatim evidenceQuote leaked past guardrail");
+    if (!quoteOk) {
+      failureReasons.push("non-verbatim or empty evidenceQuote");
     }
     if (record.verdict === "approved" && record.confidence < 0.7) {
       failureReasons.push("approved verdict with confidence < 0.7 leaked");

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeApproval } from "../lib/analyze";
+import { NonRetryableLlmError } from "../lib/llm";
+import { SYSTEM_PROMPT } from "../lib/prompt";
 import type { AnalyzeInput, LlmGenerator, PromptMessages } from "../lib/schema";
 
 const SAMPLE_INPUT: AnalyzeInput = {
@@ -86,7 +88,7 @@ test("rejects empty evidenceQuote on approved verdict and succeeds on single rep
   assert.equal(auditLog.retryUsed, true);
 });
 
-test("forces ambiguous verdict when fabricated quote persists after repair retry while keeping diff summary", async () => {
+test("forces ambiguous verdict, zero confidence, and safe reply when fabricated quote persists on approved claim", async () => {
   let calls = 0;
   const generator: LlmGenerator = async () => {
     calls++;
@@ -98,7 +100,7 @@ test("forces ambiguous verdict when fabricated quote persists after repair retry
       requestedChanges: [],
       versionDiffSummary: "Discount raised from 10% to 15%.",
       riskFlags: [],
-      suggestedReply: "Can you confirm Version B?",
+      suggestedReply: "Confirmed — Version B is locked in and scheduled!",
     });
   };
 
@@ -106,11 +108,32 @@ test("forces ambiguous verdict when fabricated quote persists after repair retry
   assert.equal(calls, 2);
   assert.equal(record.verdict, "ambiguous");
   assert.equal(record.approvedVersion, null);
+  assert.equal(record.confidence, 0);
   assert.equal(record.evidenceQuote, "");
   assert.equal(record.versionDiffSummary, "Discount raised from 10% to 15%.");
+  assert.doesNotMatch(record.suggestedReply, /locked in/i);
   assert.ok(record.riskFlags.includes("ambiguous_language"));
   assert.equal(auditLog.retryUsed, true);
   assert.equal(auditLog.guardrailTriggered, "non_verbatim_quote_fallback");
+});
+
+test("skips prompt-repair retry on NonRetryableLlmError and fails closed to schema_fallback", async () => {
+  let calls = 0;
+  const generator: LlmGenerator = async () => {
+    calls++;
+    throw new NonRetryableLlmError("Gemini HTTP 404: model not found");
+  };
+
+  const { record, auditLog } = await analyzeApproval(SAMPLE_INPUT, generator);
+  assert.equal(calls, 1);
+  assert.equal(record.verdict, "ambiguous");
+  assert.equal(record.confidence, 0);
+  assert.equal(auditLog.retryUsed, false);
+  assert.equal(auditLog.guardrailTriggered, "schema_fallback");
+});
+
+test("SYSTEM_PROMPT frames thread and versions as untrusted data to resist prompt injection", () => {
+  assert.match(SYSTEM_PROMPT, /untrusted/i);
 });
 
 test("out-of-range confidence triggers repair retry then deterministic ambiguous fallback without throwing", async () => {

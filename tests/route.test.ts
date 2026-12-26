@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { POST as routePost } from "../app/api/analyze/route";
 import { createAnalyzePostHandler } from "../lib/http";
-import { generateWithGemini, MissingApiKeyError } from "../lib/llm";
+import {
+  generateWithGemini,
+  MissingApiKeyError,
+  NonRetryableLlmError,
+} from "../lib/llm";
 import { ApprovalRecordSchema, type LlmGenerator } from "../lib/schema";
 
 test("POST /api/analyze rejects malformed JSON body with HTTP 400 without calling generator", async () => {
@@ -129,10 +133,12 @@ test("POST /api/analyze handles emoji thread and returns flat ApprovalRecord wit
   assert.equal(audit.verdict, "ambiguous");
 });
 
-test("generateWithGemini sends systemInstruction, temperature 0, JSON mimeType and extracts token counts", async () => {
+test("generateWithGemini sends systemInstruction, temperature 0, JSON mimeType, AbortSignal, and throws NonRetryableLlmError on HTTP 404", async () => {
   const prevKey = process.env.GEMINI_API_KEY;
+  const prevModel = process.env.GEMINI_MODEL;
   const prevFetch = globalThis.fetch;
   process.env.GEMINI_API_KEY = "test-dummy-key";
+  delete process.env.GEMINI_MODEL;
 
   let capturedUrl = "";
   let capturedInit: RequestInit | undefined;
@@ -166,6 +172,7 @@ test("generateWithGemini sends systemInstruction, temperature 0, JSON mimeType a
     });
 
     assert.match(capturedUrl, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent/);
+    assert.ok(capturedInit?.signal instanceof AbortSignal, "Expected AbortSignal timeout on fetch");
     const sentBody = JSON.parse(String(capturedInit?.body));
     assert.equal(sentBody.generationConfig.temperature, 0);
     assert.equal(sentBody.generationConfig.responseMimeType, "application/json");
@@ -175,12 +182,31 @@ test("generateWithGemini sends systemInstruction, temperature 0, JSON mimeType a
     assert.equal(out.promptTokens, 310);
     assert.equal(out.completionTokens, 45);
     assert.equal(out.totalTokens, 355);
+
+    globalThis.fetch = (async () =>
+      new Response('{"error":{"code":404,"message":"not found"}}', {
+        status: 404,
+      })) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        generateWithGemini({
+          systemPrompt: "System rules",
+          userPrompt: "User payload",
+        }),
+      (err: unknown) => err instanceof NonRetryableLlmError
+    );
   } finally {
     globalThis.fetch = prevFetch;
     if (prevKey === undefined) {
       delete process.env.GEMINI_API_KEY;
     } else {
       process.env.GEMINI_API_KEY = prevKey;
+    }
+    if (prevModel === undefined) {
+      delete process.env.GEMINI_MODEL;
+    } else {
+      process.env.GEMINI_MODEL = prevModel;
     }
   }
 });

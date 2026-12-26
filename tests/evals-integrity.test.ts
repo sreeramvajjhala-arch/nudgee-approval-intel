@@ -138,3 +138,35 @@ test("runEvalSuite grades verdict, approvedVersion, and expectedRiskFlag accurat
   assert.equal(summary.results[0].pass, false);
   assert.equal(summary.results[1].pass, true);
 });
+
+test("runEvalSuite fails ambiguous cases when schema_fallback or non_verbatim_quote_fallback fires", async () => {
+  const ambiguousCase: EvalCase[] = [
+    {
+      id: "ambig-fallback-check",
+      category: "ambiguous",
+      description: "Outage should not score as a pass on ambiguous cases",
+      input: {
+        thread: "[11:00] Client: looks fine 👍",
+        versionA: "Copy 1",
+        versionB: "Copy 2",
+      },
+      expectedVerdict: "ambiguous",
+      expectedApprovedVersion: null,
+    },
+  ];
+
+  const brokenGen: LlmGenerator = async () => ({
+    text: "malformed {{{",
+    model: "gemini-3.5-flash-lite",
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+  });
+
+  const summary = await runEvalSuite(ambiguousCase, brokenGen, {
+    delayMs: 0,
+    quiet: true,
+  });
+  assert.equal(summary.passed, 0);
+  assert.equal(summary.results[0].pass, false);
+});
