@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url";
 import { analyzeApproval } from "../lib/analyze";
 import { generateWithGemini, MissingApiKeyError } from "../lib/llm";
 import {
+  ApprovalRecordSchema,
   normalizeLf,
   type AnalyzeInput,
   type ApprovalRecord,
+  type AuditLogEntry,
   type LlmGenerator,
   type RiskFlag,
   type Verdict,
@@ -59,10 +61,11 @@ export type EvalSummary = {
 export async function runEvalSuite(
   cases: readonly EvalCase[],
   generator: LlmGenerator = generateWithGemini,
-  options?: { delayMs?: number; quiet?: boolean }
+  options?: { delayMs?: number; quiet?: boolean; apiUrl?: string }
 ): Promise<EvalSummary> {
   const delayMs = options?.delayMs ?? Number(process.env.EVAL_DELAY_MS ?? 4500);
   const quiet = options?.quiet ?? false;
+  const apiUrl = options?.apiUrl ?? process.env.EVAL_API_URL?.trim();
   const results: EvalCaseResult[] = [];
   let modelUsed = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
@@ -72,7 +75,45 @@ export async function runEvalSuite(
       await new Promise((r) => setTimeout(r, delayMs));
     }
 
-    const { record, auditLog } = await analyzeApproval(c.input, generator);
+    let record: ApprovalRecord;
+    let auditLog: AuditLogEntry;
+
+    if (apiUrl) {
+      const t0 = Date.now();
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(c.input),
+      });
+      if (!res.ok) {
+        throw new Error(
+          `Eval server HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`
+        );
+      }
+      record = ApprovalRecordSchema.parse(await res.json());
+      const header = res.headers.get("x-audit-log");
+      auditLog = header
+        ? (JSON.parse(header) as AuditLogEntry)
+        : {
+            timestamp: new Date().toISOString(),
+            inputHash: "http",
+            model: modelUsed,
+            latencyMs: Date.now() - t0,
+            promptTokens: 0,
+            completionTokens: 0,
+            totalTokens: 0,
+            retryUsed: false,
+            guardrailTriggered: null,
+            verdict: record.verdict,
+            approvedVersion: record.approvedVersion,
+            confidence: record.confidence,
+          };
+    } else {
+      const out = await analyzeApproval(c.input, generator);
+      record = out.record;
+      auditLog = out.auditLog;
+    }
+
     modelUsed = auditLog.model;
 
     const failureReasons: string[] = [];
@@ -166,8 +207,9 @@ if (isMain) {
         process.loadEnvFile?.(".env.local");
       }
       const typedCases = rawCases as EvalCase[];
+      const target = process.env.EVAL_API_URL?.trim() || "in-process";
       console.error(
-        `\nRunning ${typedCases.length}-case Nudgee Approval Eval Suite...\n`
+        `\nRunning ${typedCases.length}-case Nudgee Approval Eval Suite (target: ${target})...\n`
       );
       const summary = await runEvalSuite(typedCases, generateWithGemini);
       const outPath = path.resolve(

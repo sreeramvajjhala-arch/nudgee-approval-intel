@@ -170,3 +170,77 @@ test("runEvalSuite fails ambiguous cases when schema_fallback or non_verbatim_qu
   assert.equal(summary.passed, 0);
   assert.equal(summary.results[0].pass, false);
 });
+
+test("runEvalSuite posts over HTTP when apiUrl is provided", async () => {
+  const httpCase: EvalCase[] = [
+    {
+      id: "http-case-1",
+      category: "clear_approval",
+      description: "Verifies dev-server HTTP mode",
+      input: {
+        thread: "[10:00] Client: Version B is approved.",
+        versionA: "Draft A",
+        versionB: "Draft B",
+      },
+      expectedVerdict: "approved",
+      expectedApprovedVersion: "B",
+    },
+  ];
+
+  const prevFetch = globalThis.fetch;
+  let hitUrl = "";
+  globalThis.fetch = (async (input: URL | RequestInfo) => {
+    hitUrl = String(input);
+    return new Response(
+      JSON.stringify({
+        verdict: "approved",
+        approvedVersion: "B",
+        confidence: 0.96,
+        evidenceQuote: "Version B is approved.",
+        requestedChanges: [],
+        versionDiffSummary: "Updated draft.",
+        riskFlags: [],
+        suggestedReply: "Confirmed Version B.",
+      }),
+      {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "x-audit-log": JSON.stringify({
+            timestamp: "2026-12-26T06:20:00.000Z",
+            inputHash: "1234567890ab",
+            model: "gemini-3.5-flash-lite",
+            latencyMs: 910,
+            promptTokens: 200,
+            completionTokens: 50,
+            totalTokens: 250,
+            retryUsed: false,
+            guardrailTriggered: null,
+            verdict: "approved",
+            approvedVersion: "B",
+            confidence: 0.96,
+          }),
+        },
+      }
+    );
+  }) as typeof fetch;
+
+  try {
+    const summary = await runEvalSuite(
+      httpCase,
+      async () => {
+        throw new Error("in-process generator must not be called in HTTP mode");
+      },
+      {
+        delayMs: 0,
+        quiet: true,
+        apiUrl: "http://localhost:3000/api/analyze",
+      }
+    );
+    assert.equal(hitUrl, "http://localhost:3000/api/analyze");
+    assert.equal(summary.passed, 1);
+    assert.equal(summary.results[0].latencyMs, 910);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
