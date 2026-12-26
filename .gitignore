@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+.env
+.env*.local
+.worktrees/
+.superpowers/
+next-env.d.ts
+*.tsbuildinfo
+evals/last-run.json
