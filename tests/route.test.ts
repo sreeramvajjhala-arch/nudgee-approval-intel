@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAnalyzePostHandler } from "../app/api/analyze/route";
+import { POST as routePost } from "../app/api/analyze/route";
+import { createAnalyzePostHandler } from "../lib/http";
 import { generateWithGemini, MissingApiKeyError } from "../lib/llm";
 import { ApprovalRecordSchema, type LlmGenerator } from "../lib/schema";
 
@@ -61,8 +62,7 @@ test("generateWithGemini throws MissingApiKeyError when GEMINI_API_KEY is missin
       (err: unknown) => err instanceof MissingApiKeyError
     );
 
-    const handler = createAnalyzePostHandler(generateWithGemini);
-    const res = await handler(
+    const res = await routePost(
       new Request("http://localhost:3000/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
